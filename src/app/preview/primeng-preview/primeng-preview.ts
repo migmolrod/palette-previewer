@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, Directive, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -9,6 +9,7 @@ import { ProgressBarModule } from 'primeng/progressbar';
 import { TagModule } from 'primeng/tag';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { toHex } from '../../palette/color';
+import type { Mode } from '../../palette/mode';
 import {
   PREVIEW_SCOPE_CLASS,
   PreviewThemeStyle,
@@ -16,7 +17,14 @@ import {
   type PreviewPalette,
 } from './preview-theme';
 
-/** Real PrimeNG components themed with the generated palette (dark only for now). */
+/** PrimeNG ProgressBar sets `aria-level` to its value (e.g. "60%"), which is invalid on a progressbar. */
+@Directive({
+  selector: 'p-progressbar',
+  host: { '[attr.aria-level]': 'null' },
+})
+class ProgressBarAriaFix {}
+
+/** Real PrimeNG components themed with the generated palette, in either mode. */
 @Component({
   imports: [
     ButtonModule,
@@ -25,6 +33,7 @@ import {
     FormsModule,
     InputTextModule,
     MessageModule,
+    ProgressBarAriaFix,
     ProgressBarModule,
     TagModule,
     ToggleSwitchModule,
@@ -82,7 +91,6 @@ import {
       display: block;
       padding: 1.5rem;
       border-radius: var(--p-content-border-radius);
-      color-scheme: dark;
     }
 
     p {
@@ -117,10 +125,13 @@ import {
     '[style]': 'variables()',
     '[style.background-color]': 'background()',
     '[style.color]': 'foreground()',
+    // Aura picks its per-scheme values with light-dark(), which follows color-scheme.
+    '[style.color-scheme]': 'mode()',
   },
 })
 export class PrimeNgPreview {
   readonly palette = input.required<PreviewPalette>();
+  readonly mode = input<Mode>('dark');
 
   protected readonly scopeClass = PREVIEW_SCOPE_CLASS;
   protected readonly variables = computed(() => previewVariables(this.palette()));
