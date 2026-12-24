@@ -57,6 +57,13 @@ their own library. Use **Export all** and **Import** in the library to move pale
 Importing keeps the most recently updated copy of each palette, so re-importing an old backup never overwrites newer
 work.
 
+In Chromium-based browsers the library can also back itself up: **Choose folder…** in the library keeps a
+`palette-library.json` there, the same file **Export all** downloads, updated on every change. Pick a folder inside a
+git repository to get a history too. The backup is merged, not overwritten: palettes that only the file has come back
+to the library, for example after clearing the browser's data, and only deleting a palette in the app removes it from
+the file. After a restart the browser may ask for access to the folder again; until then the top bar shows "Backup
+paused", and saving a palette or **Resume** in the library continues it.
+
 Each saved palette also stores the env files it exported when saved. If a later version of the generator turns the
 same settings into different colors, the library flags that palette and still offers its original env files.
 
