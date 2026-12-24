@@ -5,7 +5,9 @@ import { DialogModule } from 'primeng/dialog';
 import { downloadText, slug } from '../../export/download';
 import { envFileName } from '../../palette/env-file';
 import { MODES } from '../../palette/mode';
+import { BACKUP_FILE_NAME } from '../backup-folder';
 import { Confirmation } from '../confirm-dialog/confirm-dialog';
+import { PaletteBackup } from '../palette-backup';
 import { PaletteLibrary, type ImportResult } from '../palette-library';
 import { isSnapshotCurrent, type PaletteRecord } from '../palette-record';
 import { PaletteSession } from '../palette-session';
@@ -19,7 +21,8 @@ const UPDATED_FORMAT = new Intl.DateTimeFormat(undefined, {
 });
 
 /**
- * Saved palettes: open, export or delete each one, and import or export the whole library.
+ * Saved palettes: open, export or delete each one, import or export the whole library, and back
+ * it up to a folder.
  * Opening is left to the parent, which confirms before discarding unsaved changes; deleting
  * uses the {@link Confirmation} the parent provides.
  */
@@ -59,6 +62,51 @@ const UPDATED_FORMAT = new Intl.DateTimeFormat(undefined, {
         </button>
         <span class="status" role="status">{{ status() }}</span>
       </div>
+
+      @if (backup.supported) {
+        <section class="backup" aria-label="Backup">
+          <p class="backup-text">
+            @switch (backup.state()) {
+              @case ('off') {
+                Saved palettes live only in this browser. Choose a folder to keep a copy there,
+                updated on every change.
+              }
+              @case ('on') {
+                Backed up to <strong>{{ backupPath() }}</strong> on every change.
+              }
+              @case ('paused') {
+                Backup to <strong>{{ backupPath() }}</strong> is paused: the browser needs your
+                permission again.
+              }
+              @case ('failed') {
+                Backup failed: {{ backup.error() }}
+              }
+            }
+          </p>
+          @if (
+            backup.state() === 'paused' || (backup.state() === 'failed' && backup.folderName())
+          ) {
+            <button pButton type="button" size="small" (click)="resumeBackup()">
+              {{ backup.state() === 'paused' ? 'Resume' : 'Try again' }}
+            </button>
+          }
+          <button pButton type="button" size="small" severity="secondary" (click)="connectBackup()">
+            {{ backup.folderName() ? 'Change folder…' : 'Choose folder…' }}
+          </button>
+          @if (backup.folderName()) {
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              variant="text"
+              (click)="stopBackup()"
+            >
+              Stop backup
+            </button>
+          }
+        </section>
+      }
 
       @if (rows().length) {
         <ul class="list" aria-label="Saved palettes">
@@ -145,6 +193,23 @@ const UPDATED_FORMAT = new Intl.DateTimeFormat(undefined, {
       margin-bottom: 1rem;
     }
 
+    .backup {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      padding: 0.75rem;
+      border: 1px solid var(--p-content-border-color);
+      border-radius: var(--p-content-border-radius);
+    }
+
+    .backup-text {
+      flex: 1 1 16rem;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
     .list {
       display: flex;
       flex-direction: column;
@@ -198,6 +263,7 @@ export class LibraryDialog {
   /** Asks to open a palette, by id. */
   readonly opened = output<string>();
 
+  protected readonly backup = inject(PaletteBackup);
   private readonly library = inject(PaletteLibrary);
   private readonly session = inject(PaletteSession);
   private readonly confirmation = inject(Confirmation);
@@ -213,7 +279,9 @@ export class LibraryDialog {
     }));
   });
 
-  /** Result of the last import or deletion, announced to screen readers. */
+  protected readonly backupPath = computed(() => `${this.backup.folderName()}/${BACKUP_FILE_NAME}`);
+
+  /** Result of the last import, deletion or backup action, announced to screen readers. */
   protected readonly status = signal('');
 
   protected async importFrom(input: HTMLInputElement): Promise<void> {
@@ -222,6 +290,19 @@ export class LibraryDialog {
     if (!file) return;
     const result = this.library.importFile(await file.text());
     this.status.set(result ? describeImport(result) : `${file.name} is not a palette file`);
+  }
+
+  protected async connectBackup(): Promise<void> {
+    this.status.set(describeBackup(await this.backup.connect()));
+  }
+
+  protected async resumeBackup(): Promise<void> {
+    this.status.set(describeBackup(await this.backup.resume()));
+  }
+
+  protected async stopBackup(): Promise<void> {
+    await this.backup.disconnect();
+    this.status.set('Backup stopped; the file stays in the folder');
   }
 
   protected exportAll(): void {
@@ -257,4 +338,10 @@ function describeImport({ added, updated, unchanged, skipped }: ImportResult): s
   const parts = [`${added} added`, `${updated} updated`, `${unchanged} already up to date`];
   if (skipped) parts.push(`${skipped} unreadable`);
   return `Imported palettes: ${parts.join(', ')}`;
+}
+
+/** `restored` is `null` when nothing was backed up: the backup section tells why. */
+function describeBackup(restored: number | null): string {
+  if (restored === null) return '';
+  return restored ? `Backed up; ${restored} restored from the folder` : 'Backed up';
 }

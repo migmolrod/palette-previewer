@@ -5,6 +5,7 @@ import { MenuModule } from 'primeng/menu';
 import { Confirmation, ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { LibraryDialog } from '../library-dialog/library-dialog';
 import { NameDialog } from '../name-dialog/name-dialog';
+import { PaletteBackup } from '../palette-backup';
 import { PaletteSession } from '../palette-session';
 
 type NameDialogMode = 'save-as' | 'rename';
@@ -39,6 +40,18 @@ type NameDialogMode = 'save-as' | 'rename';
         <i class="pi pi-save" pButtonIcon></i>
         <span pButtonLabel>Save</span>
       </button>
+      @if (backupWarning(); as warning) {
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          variant="text"
+          (click)="libraryVisible.set(true)"
+        >
+          <i class="pi pi-exclamation-triangle" pButtonIcon></i>
+          <span pButtonLabel>{{ warning }}</span>
+        </button>
+      }
       <button
         pButton
         type="button"
@@ -100,7 +113,15 @@ type NameDialogMode = 'save-as' | 'rename';
 })
 export class PaletteBar {
   protected readonly session = inject(PaletteSession);
+  private readonly backup = inject(PaletteBackup);
   private readonly confirmation = inject(Confirmation);
+
+  /** Shown when saved palettes are not reaching the backup folder; the library has the details. */
+  protected readonly backupWarning = computed(() => {
+    const state = this.backup.state();
+    if (state === 'paused') return 'Backup paused';
+    return state === 'failed' ? 'Backup failed' : null;
+  });
 
   protected readonly nameDialogVisible = signal(false);
   protected readonly nameDialogMode = signal<NameDialogMode>('save-as');
