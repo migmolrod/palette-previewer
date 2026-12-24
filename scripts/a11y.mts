@@ -30,6 +30,43 @@ interface Scenario {
 
 const SCENARIOS: Scenario[] = [
   { name: 'accent', path: '/tools/accent', setup: selectMode },
+  { name: 'library, empty', path: '/tools/accent', setup: openLibrary },
+  // Before the next one, whose folder stays remembered for the rest of the scenarios.
+  {
+    name: 'backup failed',
+    path: '/tools/accent',
+    setup: async (page) => {
+      await page.evaluate(() => {
+        Object.assign(window, { showDirectoryPicker: () => Promise.reject(new Error('No disk')) });
+      });
+      await openLibrary(page);
+      await page.getByRole('button', { name: 'Choose folder…' }).click();
+      await page.getByText('Backup failed: No disk').waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({ state: 'detached' });
+      await page.getByRole('button', { name: 'Backup failed' }).waitFor();
+    },
+  },
+  {
+    name: 'library, backed up',
+    path: '/tools/accent',
+    setup: async (page) => {
+      // Stands in for the native folder picker, which cannot be automated.
+      await page.evaluate(() => {
+        Object.assign(window, {
+          showDirectoryPicker: async () =>
+            (await navigator.storage.getDirectory()).getDirectoryHandle('palettes', {
+              create: true,
+            }),
+        });
+      });
+      await page.locator('app-palette-bar').getByRole('button', { name: 'Save' }).first().click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+      await openLibrary(page);
+      await page.getByRole('button', { name: 'Choose folder…' }).click();
+      await page.getByText('Backed up to palettes/').waitFor();
+    },
+  },
   { name: 'colorize, no image', path: '/tools/colorize', setup: selectMode },
   {
     name: 'colorize, with image',
@@ -126,6 +163,12 @@ try {
 
 console.log(total === 0 ? '\nNo accessibility violations.' : `\n${total} violating nodes.`);
 process.exit(total === 0 ? 0 : 1);
+
+async function openLibrary(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Palette actions' }).click();
+  await page.getByRole('menuitem', { name: 'Library…' }).click();
+  await page.getByRole('dialog', { name: 'Palette library' }).waitFor();
+}
 
 /** Clicks the page's Mode switch, when it has one. */
 async function selectMode(page: Page, mode: Mode): Promise<void> {
