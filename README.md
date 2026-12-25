@@ -11,7 +11,8 @@ saved: only the chosen colors become part of the palette.
 - **Every ramp** also looks for a color for the neutrals and for red, yellow, green, cyan, blue and magenta. Ramps
   the image has no fitting color for are still generated from the accent, so "red" never ends up green on its own.
 
-To correct a suggestion, select the ramp and take another candidate, click the image, or type a color. A ramp takes
+To correct a suggestion, select the ramp and take another candidate, click the image (a magnifier shows the exact
+pixels), or type a color. A ramp takes
 the color's hue and chroma; its lightness steps are the same as in every other ramp. The adjustment and tint controls
 then work as in the Accent generator.
 

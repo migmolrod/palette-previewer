@@ -81,7 +81,7 @@ const SCENARIOS: Scenario[] = [
       await page.locator('app-image-picker').waitFor();
       await page.getByText('Every ramp', { exact: true }).click();
       await page.getByRole('radio', { name: 'red' }).check();
-      // Shows the crosshair and its readout.
+      // Shows the magnifier and its readout.
       await page.getByRole('application').press('ArrowRight');
     },
   },

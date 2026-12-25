@@ -120,7 +120,7 @@ describe('ImageTool', () => {
     await open();
     const picker = element.querySelector<HTMLElement>('[role=application]')!;
     const press = (key: string) => picker.dispatchEvent(new KeyboardEvent('keydown', { key }));
-    press('ArrowDown'); // Shows the crosshair in the center.
+    press('ArrowDown'); // Shows the magnifier in the center.
     for (let i = 0; i < 10; i++) press('ArrowDown');
     press('Enter');
     await fixture.whenStable();

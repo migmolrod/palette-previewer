@@ -25,13 +25,15 @@ const DIRECTIONS: Readonly<Record<string, Point>> = {
   ArrowDown: { x: 0, y: 1 },
 };
 
-/** Fraction of the image's longest side that an arrow key moves, alone and with Shift. */
-const STEP = 0.01;
-const BIG_STEP = 0.1;
+/** Fraction of the image's longest side that an arrow key moves with Shift; alone, one pixel. */
+const BIG_STEP = 0.05;
+
+/** Image pixels across the magnifier; odd, so that one is in the center. */
+const LENS_PIXELS = 33;
 
 /**
- * Picks colors off an image with the pointer, or with the keyboard: arrows move the crosshair
- * and Enter or Space picks the color under it.
+ * Picks colors off an image with the pointer, or with the keyboard: arrows move the point
+ * and Enter or Space picks its color. A magnifier shows the pixels around it.
  */
 @Component({
   selector: 'app-image-picker',
@@ -46,21 +48,25 @@ const BIG_STEP = 0.1;
     >
       <canvas
         #canvas
+        class="image"
         (pointermove)="moveTo($event)"
         (pointerleave)="point.set(null)"
         (click)="clicked($event)"
       ></canvas>
       @if (point(); as at) {
         <span
-          class="crosshair"
+          class="lens"
           [style.left.%]="((at.x + 0.5) / image().width) * 100"
           [style.top.%]="((at.y + 0.5) / image().height) * 100"
-        ></span>
+        >
+          <canvas #lens [width]="lensPixels" [height]="lensPixels"></canvas>
+          <span class="sample"></span>
+        </span>
       }
     </div>
     <small id="image-picker-help">
-      Click the image to set the {{ target() }} color, or move with the arrow keys (Shift for larger
-      steps) and press Enter.
+      Click the image to set the {{ target() }} color, or move pixel by pixel with the arrow keys
+      (Shift for larger steps) and press Enter.
     </small>
     <p class="readout" aria-live="polite">
       @if (hovered(); as color) {
@@ -78,7 +84,6 @@ const BIG_STEP = 0.1;
 
     .frame {
       position: relative;
-      overflow: hidden;
       border-radius: var(--p-content-border-radius);
 
       &:focus-visible {
@@ -87,24 +92,43 @@ const BIG_STEP = 0.1;
       }
     }
 
-    canvas {
+    .image {
       display: block;
       width: 100%;
       height: auto;
-      cursor: crosshair;
+      border-radius: inherit;
+      cursor: none; /* The magnifier marks the spot. */
     }
 
-    .crosshair {
+    .lens {
       position: absolute;
-      width: 0.875rem;
-      height: 0.875rem;
+      z-index: 1;
+      width: 8.25rem;
+      height: 8.25rem;
       border: 2px solid #fff;
       border-radius: 50%;
       box-shadow:
         0 0 0 1px #000,
-        inset 0 0 0 1px #000;
+        0 0.25rem 1rem rgb(0 0 0 / 50%);
+      background: var(--p-content-background);
+      overflow: hidden;
       transform: translate(-50%, -50%);
       pointer-events: none;
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+      }
+    }
+
+    /* The 3×3 pixels that are averaged. */
+    .sample {
+      position: absolute;
+      inset: calc(50% - 50% * 3 / 33);
+      outline: 1px solid #fff;
+      box-shadow: 0 0 0 2px #000;
     }
 
     small {
@@ -135,7 +159,9 @@ export class ImagePicker {
   readonly target = input.required<string>();
   readonly picked = output<Oklch>();
 
-  /** Image pixel under the crosshair. */
+  protected readonly lensPixels = LENS_PIXELS;
+
+  /** Image pixel the magnifier is centered on. */
   protected readonly point = signal<Point | null>(null);
   protected readonly hovered = computed(() => {
     const point = this.point();
@@ -144,6 +170,7 @@ export class ImagePicker {
   });
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly lens = viewChild<ElementRef<HTMLCanvasElement>>('lens');
 
   constructor() {
     effect(() => {
@@ -153,6 +180,14 @@ export class ImagePicker {
       canvas.height = image.height;
       canvas.getContext('2d')?.putImageData(image, 0, 0);
       this.point.set(null);
+    });
+    effect(() => {
+      const point = this.point();
+      const context = this.lens()?.nativeElement.getContext('2d');
+      if (!point || !context) return;
+      const center = (LENS_PIXELS - 1) / 2;
+      context.clearRect(0, 0, LENS_PIXELS, LENS_PIXELS);
+      context.putImageData(this.image(), center - point.x, center - point.y);
     });
   }
 
@@ -175,7 +210,7 @@ export class ImagePicker {
     const direction = DIRECTIONS[event.key];
     const point = this.point();
     if (direction) {
-      const step = Math.max(1, Math.max(width, height) * (event.shiftKey ? BIG_STEP : STEP));
+      const step = event.shiftKey ? Math.max(1, Math.max(width, height) * BIG_STEP) : 1;
       if (point) this.setPoint(point.x + direction.x * step, point.y + direction.y * step);
       else this.setPoint(width / 2, height / 2);
     } else if (event.key === 'Enter' || event.key === ' ') {
