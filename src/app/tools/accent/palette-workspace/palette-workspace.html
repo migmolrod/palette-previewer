@@ -1,15 +1,6 @@
-<h2>Accent</h2>
-
 <div class="workspace">
   <aside class="controls" aria-label="Palette controls">
-    <p-fieldset legend="Accent" toggleable>
-      <app-color-input
-        label="Accent color"
-        inputId="accent-color"
-        [color]="store.accent()"
-        (colorChange)="store.setAccent($event)"
-      />
-    </p-fieldset>
+    <ng-content />
     <p-fieldset legend="Colors" toggleable>
       <app-adjustment-controls
         [adjustment]="store.global()"

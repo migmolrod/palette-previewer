@@ -1,5 +1,5 @@
 import { adjust, NO_ADJUSTMENT, tint, type Adjustment } from '../../palette/adjust';
-import { mapToSrgb, type Oklch } from '../../palette/color';
+import { hueDistance, mapToSrgb, type Oklch } from '../../palette/color';
 import { forEachMode, type Mode } from '../../palette/mode';
 import { buildRamp, mapRamp, type Ramp, type Stop } from '../../palette/ramp';
 import type { SemanticTokens } from '../../palette/semantic-tokens';
@@ -8,7 +8,7 @@ import { buildTokens } from './accent-tokens';
 
 export type HueName = 'red' | 'green' | 'yellow' | 'blue' | 'magenta' | 'cyan';
 
-interface ChromaticSlot {
+export interface ChromaticSlot {
   readonly name: HueName;
   /** Default OKLCH hue, replaced by the accent's hue for the slot nearest to it. */
   readonly hue: number;
@@ -16,7 +16,7 @@ interface ChromaticSlot {
   readonly bright: SlotId;
 }
 
-const CHROMATIC_SLOTS: readonly ChromaticSlot[] = [
+export const CHROMATIC_SLOTS: readonly ChromaticSlot[] = [
   { name: 'red', hue: 25, normal: 'color1', bright: 'color9' },
   { name: 'green', hue: 145, normal: 'color2', bright: 'color10' },
   { name: 'yellow', hue: 90, normal: 'color3', bright: 'color11' },
@@ -77,6 +77,17 @@ export const CHROMATIC_RAMPS: readonly ChromaticRamp[] = [
 
 export type RampName = 'neutral' | ChromaticRamp;
 
+/** Ramps generated from the accent unless given a source color of their own. */
+export type DerivedRamp = Exclude<RampName, 'accent'>;
+
+export const DERIVED_RAMPS: readonly DerivedRamp[] = [
+  'neutral',
+  ...CHROMATIC_SLOTS.map((slot) => slot.name),
+];
+
+/** Colors whose hue and chroma replace the generated ones, e.g. picked from an image. */
+export type RampSources = Partial<Record<DerivedRamp, Oklch>>;
+
 /** Where a slot's color comes from before any adjustment. */
 export interface SlotSource {
   readonly ramp: RampName;
@@ -97,6 +108,8 @@ export const SLOT_SOURCES = forEachMode((mode) => {
 /** Peak chroma of the chromatic ramps and of the (accent-hued) neutral ramp. */
 const SLOT_CHROMA = 0.15;
 const NEUTRAL_CHROMA = 0.02;
+/** Limit for a neutral source color, so a vivid pick still gives usable backgrounds. */
+const MAX_NEUTRAL_CHROMA = 0.04;
 
 export interface TintSettings {
   /** Cast color; `null` uses the accent. */
@@ -109,6 +122,8 @@ export interface TintSettings {
 
 export interface AccentParams {
   readonly accent: Oklch;
+  /** Ramps built from their own color instead of the accent; empty for a pure accent palette. */
+  readonly sources: RampSources;
   /** Applied to every chromatic ramp. */
   readonly global: Adjustment;
   /** Applied to the neutral ramp (background, foreground, 0, 7, 8, 15). */
@@ -133,6 +148,7 @@ export interface AccentResult {
 
 export const DEFAULT_ACCENT_PARAMS: AccentParams = {
   accent: { mode: 'oklch', l: 0.64, c: 0.15, h: 260 },
+  sources: {},
   global: NO_ADJUSTMENT,
   neutral: NO_ADJUSTMENT,
   ramps: {},
@@ -157,16 +173,22 @@ export function generateFromAccent(params: AccentParams): AccentResult {
     finish(ramp, [params.global, params.ramps[name] ?? NO_ADJUSTMENT], params.tint.amount);
 
   const accentRamp = finishChromatic('accent', buildRamp(accentHue, params.accent.c));
+  const neutralSource = params.sources.neutral;
   const neutralRamp = finish(
-    buildRamp(accentHue, NEUTRAL_CHROMA),
+    neutralSource
+      ? buildRamp(neutralSource.h ?? 0, Math.min(neutralSource.c, MAX_NEUTRAL_CHROMA))
+      : buildRamp(accentHue, NEUTRAL_CHROMA),
     [params.neutral],
     params.tint.neutralAmount,
   );
   const hueRamps = Object.fromEntries(
-    CHROMATIC_SLOTS.map((slot) => [
-      slot.name,
-      finishChromatic(slot.name, buildRamp(slot === snapped ? accentHue : slot.hue, SLOT_CHROMA)),
-    ]),
+    CHROMATIC_SLOTS.map((slot) => {
+      const source = params.sources[slot.name];
+      const ramp = source
+        ? buildRamp(source.h ?? 0, source.c)
+        : buildRamp(slot === snapped ? accentHue : slot.hue, SLOT_CHROMA);
+      return [slot.name, finishChromatic(slot.name, ramp)];
+    }),
   ) as Record<HueName, Ramp>;
 
   const ramps = { accentRamp, neutralRamp, hueRamps };
@@ -203,11 +225,11 @@ function nearestSlot(accent: Oklch): ChromaticSlot | undefined {
   if (accent.h === undefined || accent.c < 0.02) {
     return undefined;
   }
-  const distance = (hue: number) => {
-    const d = Math.abs(hue - accent.h!) % 360;
-    return Math.min(d, 360 - d);
-  };
+  return slotNearestTo(accent.h);
+}
+
+export function slotNearestTo(hue: number): ChromaticSlot {
   return CHROMATIC_SLOTS.reduce((best, slot) =>
-    distance(slot.hue) < distance(best.hue) ? slot : best,
+    hueDistance(slot.hue, hue) < hueDistance(best.hue, hue) ? slot : best,
   );
 }

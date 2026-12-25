@@ -11,8 +11,17 @@ import { generateFromAccent, type AccentParams } from '../tools/accent/generate-
  */
 export const PALETTE_SCHEMA_VERSION = 1;
 
-/** Generator that produced the params; only one exists so far. */
-export type PaletteTool = 'accent';
+/**
+ * Generator that produced the params: `image` when any ramp has its own source color. Versions of
+ * the app that only know `accent` then set the record aside instead of silently dropping its sources.
+ */
+const PALETTE_TOOLS = ['accent', 'image'] as const;
+
+export type PaletteTool = (typeof PALETTE_TOOLS)[number];
+
+export function toolOf(params: AccentParams): PaletteTool {
+  return Object.keys(params.sources).length > 0 ? 'image' : 'accent';
+}
 
 /**
  * The env files exported at save time, one per mode. Generator changes alter what the same params
@@ -84,7 +93,7 @@ export function parsePaletteRecord(value: unknown): PaletteRecord | null {
   const { id, name, tool, createdAt, updatedAt } = value;
   const params = parseAccentParams(value['params']);
   const snapshot = parseSnapshot(value['snapshot']);
-  if (!isNonEmptyString(id) || !isNonEmptyString(name) || tool !== 'accent') return null;
+  if (!isNonEmptyString(id) || !isNonEmptyString(name) || !isPaletteTool(tool)) return null;
   if (!isTimestamp(createdAt) || !isTimestamp(updatedAt) || !params || !snapshot) return null;
   return {
     id,
@@ -96,6 +105,10 @@ export function parsePaletteRecord(value: unknown): PaletteRecord | null {
     createdAt,
     updatedAt,
   };
+}
+
+function isPaletteTool(value: unknown): value is PaletteTool {
+  return (PALETTE_TOOLS as readonly unknown[]).includes(value);
 }
 
 function parseSnapshot(value: unknown): PaletteSnapshot | null {

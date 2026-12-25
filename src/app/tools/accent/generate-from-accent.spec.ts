@@ -70,6 +70,36 @@ describe('generateFromAccent', () => {
     expect(result.neutralRamp[950].l).toBeCloseTo(base.neutralRamp[950].l - 0.05, 2);
   });
 
+  it('should build ramps from their own source color, leaving the others alone', () => {
+    const base = generateFromAccent(DEFAULT_ACCENT_PARAMS);
+    const result = generateFromAccent({
+      ...DEFAULT_ACCENT_PARAMS,
+      sources: { green: { mode: 'oklch', l: 0.9, c: 0.08, h: 120 } },
+    });
+    expect(result.hueRamps.green[500].h).toBeCloseTo(120, -1);
+    expect(result.hueRamps.green[500].c).toBeCloseTo(0.08, 2);
+    expect(result.hueRamps.red).toEqual(base.hueRamps.red);
+    expect(result.neutralRamp).toEqual(base.neutralRamp);
+  });
+
+  it('should adjust ramps with a source color like any other', () => {
+    const result = generateFromAccent({
+      ...DEFAULT_ACCENT_PARAMS,
+      sources: { green: { mode: 'oklch', l: 0.6, c: 0.08, h: 120 } },
+      ramps: { green: { lightness: 0, chroma: 0, hue: 20 } },
+    });
+    expect(result.hueRamps.green[500].h).toBeCloseTo(140, -1);
+  });
+
+  it('should keep neutrals muted even from a vivid source color', () => {
+    const { neutralRamp } = generateFromAccent({
+      ...DEFAULT_ACCENT_PARAMS,
+      sources: { neutral: { mode: 'oklch', l: 0.6, c: 0.25, h: 30 } },
+    });
+    expect(neutralRamp[500].h).toBeCloseTo(30, -1);
+    expect(neutralRamp[500].c).toBeLessThan(0.05);
+  });
+
   it('should take both modes from the same finished ramps', () => {
     const result = generateFromAccent({
       ...DEFAULT_ACCENT_PARAMS,

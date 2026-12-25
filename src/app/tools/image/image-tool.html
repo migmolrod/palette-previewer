@@ -1,0 +1,130 @@
+<h2>From image</h2>
+
+<app-palette-workspace>
+  <p-fieldset legend="Image" toggleable>
+    <div
+      class="stack drop-zone"
+      [class.dragging]="dragging()"
+      (dragover)="dragOver($event)"
+      (dragleave)="dragging.set(false)"
+      (drop)="dropped($event)"
+    >
+      <div>
+        <input #fileInput type="file" accept="image/*" hidden (change)="choose(fileInput)" />
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          variant="outlined"
+          (click)="fileInput.click()"
+        >
+          <i class="pi pi-upload" pButtonIcon></i>
+          <span pButtonLabel>Choose image</span>
+        </button>
+      </div>
+      <p class="hint" role="status">{{ status() }}</p>
+      @if (image(); as image) {
+        <app-image-picker [image]="image.pixels" [target]="target()" (picked)="assign($event)" />
+      } @else {
+        <p class="hint">Choose an image or drop one here. It stays in your browser.</p>
+      }
+    </div>
+  </p-fieldset>
+
+  <p-fieldset legend="Source colors" toggleable>
+    <div class="stack">
+      <div class="field">
+        <span id="scope-label" class="label">Take from the image</span>
+        <p-selectbutton
+          ariaLabelledBy="scope-label"
+          optionLabel="label"
+          optionValue="value"
+          [options]="scopes"
+          [allowEmpty]="false"
+          [ngModel]="scope()"
+          (ngModelChange)="setScope($event)"
+        />
+      </div>
+
+      @if (scope() === 'ramps') {
+        <fieldset class="ramps">
+          <legend class="label">Ramp to set (auto: generated from the accent)</legend>
+          @for (ramp of ramps(); track ramp.name) {
+            <label class="ramp">
+              <input
+                type="radio"
+                name="source-ramp"
+                [value]="ramp.name"
+                [checked]="ramp.name === target()"
+                (change)="select(ramp.name)"
+              />
+              <span class="chip" [style.background-color]="ramp.hex"></span>
+              <span class="ramp-name">{{ ramp.name }}</span>
+              @if (ramp.generated) {
+                <small class="hint">auto</small>
+              }
+            </label>
+          }
+        </fieldset>
+      }
+
+      @if (image()) {
+        <div class="field" role="group" aria-labelledby="candidates-label">
+          <span id="candidates-label" class="label">Candidates for {{ target() }}</span>
+          <div class="candidates">
+            @for (candidate of candidates(); track $index) {
+              <button
+                type="button"
+                class="candidate"
+                [style.background-color]="candidate.hex"
+                [title]="candidate.label"
+                [attr.aria-label]="candidate.label"
+                [attr.aria-pressed]="candidate.selected"
+                (click)="assign(candidate.color)"
+              ></button>
+            } @empty {
+              <p class="hint">None found; pick a color from the image instead.</p>
+            }
+          </div>
+        </div>
+      }
+
+      <app-color-input
+        inputId="source-color"
+        [label]="'Color for ' + target()"
+        [color]="targetColor()"
+        (colorChange)="assign($event)"
+      />
+
+      <div class="actions">
+        @if (image(); as image) {
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            variant="outlined"
+            size="small"
+            (click)="applySuggestions(image)"
+          >
+            <i class="pi pi-sparkles" pButtonIcon></i>
+            <span pButtonLabel>Use suggestions</span>
+          </button>
+        }
+        @if (target() !== 'accent') {
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            variant="outlined"
+            size="small"
+            [disabled]="generated()"
+            (click)="clearTarget()"
+          >
+            <i class="pi pi-undo" pButtonIcon></i>
+            <span pButtonLabel>Generate {{ target() }} from accent</span>
+          </button>
+        }
+      </div>
+    </div>
+  </p-fieldset>
+</app-palette-workspace>

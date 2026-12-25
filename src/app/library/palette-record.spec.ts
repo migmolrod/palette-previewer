@@ -34,7 +34,7 @@ describe('palette record', () => {
 
   it('should reject malformed records', () => {
     expect(parsePaletteRecord({ ...RECORD, name: '  ' })).toBeNull();
-    expect(parsePaletteRecord({ ...RECORD, tool: 'image' })).toBeNull();
+    expect(parsePaletteRecord({ ...RECORD, tool: 'video' })).toBeNull();
     expect(parsePaletteRecord({ ...RECORD, createdAt: 'yesterday' })).toBeNull();
     expect(parsePaletteRecord({ ...RECORD, params: { accent: 'blue' } })).toBeNull();
     expect(parsePaletteRecord({ ...RECORD, snapshot: { dark: '' } })).toBeNull();

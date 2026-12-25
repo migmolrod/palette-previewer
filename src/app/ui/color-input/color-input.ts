@@ -1,4 +1,4 @@
-import { Component, computed, input, model, signal } from '@angular/core';
+import { Component, computed, input, linkedSignal, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ColorPickerModule } from 'primeng/colorpicker';
 import { InputTextModule } from 'primeng/inputtext';
@@ -57,7 +57,8 @@ export class ColorInput {
   readonly inputId = input.required<string>();
 
   protected readonly hex = computed(() => toHex(this.color()));
-  protected readonly invalid = signal(false);
+  /** Cleared when the color changes from outside, which also replaces the rejected text. */
+  protected readonly invalid = linkedSignal({ source: this.color, computation: () => false });
 
   protected apply(text: string): void {
     const color = parseColor(text.trim());

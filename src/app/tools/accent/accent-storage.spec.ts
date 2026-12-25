@@ -8,6 +8,7 @@ import { DEFAULT_ACCENT_PARAMS, type AccentParams } from './generate-from-accent
 
 const PARAMS: AccentParams = {
   accent: { mode: 'oklch', l: 0.7, c: 0.12, h: 30 },
+  sources: { green: { mode: 'oklch', l: 0.6, c: 0.09, h: 140 } },
   global: { lightness: 0.05, chroma: -0.02, hue: 4 },
   neutral: { lightness: -0.03, chroma: 0, hue: 0 },
   ramps: { red: { lightness: 0, chroma: 0.01, hue: -8 } },
@@ -58,6 +59,8 @@ describe('accent storage', () => {
       { ...PARAMS, accent: { mode: 'rgb', r: 1, g: 0, b: 0 } },
       { ...PARAMS, global: { lightness: '0.1', chroma: 0, hue: 0 } },
       { ...PARAMS, neutral: undefined },
+      { ...PARAMS, sources: { accent: PARAMS.accent } },
+      { ...PARAMS, sources: { red: '#f00' } },
       { ...PARAMS, ramps: { purple: { lightness: 0, chroma: 0, hue: 0 } } },
       { ...PARAMS, ramps: { red: null } },
       { ...PARAMS, tint: { ...PARAMS.tint, color: 'red' } },
@@ -67,6 +70,12 @@ describe('accent storage', () => {
       store({ schemaVersion: ACCENT_SCHEMA_VERSION, params });
       expect(loadAccentParams(), JSON.stringify(params)).toBeNull();
     }
+  });
+
+  it('should read params saved before ramps had sources', () => {
+    const { sources: _sources, ...older } = PARAMS;
+    store({ schemaVersion: ACCENT_SCHEMA_VERSION, params: older });
+    expect(loadAccentParams()).toEqual({ ...PARAMS, sources: {} });
   });
 
   it('should drop unknown fields', () => {

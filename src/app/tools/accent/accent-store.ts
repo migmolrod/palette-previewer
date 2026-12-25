@@ -18,6 +18,8 @@ import {
   generateFromAccent,
   type AccentParams,
   type ChromaticRamp,
+  type DerivedRamp,
+  type RampSources,
   type TintSettings,
 } from './generate-from-accent';
 
@@ -34,6 +36,7 @@ export const AccentStore = signalStore(
     result: computed(() =>
       generateFromAccent({
         accent: store.accent(),
+        sources: store.sources(),
         global: store.global(),
         neutral: store.neutral(),
         ramps: store.ramps(),
@@ -44,6 +47,17 @@ export const AccentStore = signalStore(
   withMethods((store) => ({
     setAccent(accent: Oklch): void {
       patchState(store, { accent });
+    },
+    /** Replaces the source colors of every ramp; `{}` generates them all from the accent. */
+    setSources(sources: RampSources): void {
+      patchState(store, { sources });
+    },
+    /** Builds one ramp from `color`, or from the accent again when `null`. */
+    setSource(name: DerivedRamp, color: Oklch | null): void {
+      patchState(store, (state) => {
+        const { [name]: _previous, ...sources } = state.sources;
+        return { sources: color ? { ...sources, [name]: color } : sources };
+      });
     },
     setGlobal(global: Partial<Adjustment>): void {
       patchState(store, (state) => ({ global: { ...state.global, ...global } }));
