@@ -1,4 +1,4 @@
-import type { Oklch } from './color';
+import { hueDistance, type Oklch } from './color';
 
 /** Below this chroma a color reads as gray whatever its hue. */
 const GRAY_CHROMA = 0.03;
@@ -29,9 +29,4 @@ export function colorName(color: Oklch): string {
     if (hueDistance(entry[1], h) < hueDistance(best[1], h)) best = entry;
   }
   return best[0];
-}
-
-function hueDistance(a: number, b: number): number {
-  const d = Math.abs((((a - b) % 360) + 360) % 360);
-  return Math.min(d, 360 - d);
 }

@@ -128,6 +128,16 @@ describe('PaletteLibrary', () => {
     expect(target.get(ocean.id)?.name).toBe('Older ocean');
   });
 
+  it('should tag palettes whose ramps have their own colors, and round-trip them', () => {
+    const library = createLibrary();
+    const { id } = library.create('Wallpaper', WARM);
+    expect(library.get(id)?.tool).toBe('accent');
+    const params = { ...WARM, sources: { red: WARM.accent } };
+    library.update(id, params);
+    expect(library.get(id)?.tool).toBe('image');
+    expect(createLibrary().get(id)?.params).toEqual(params);
+  });
+
   it('should count unreadable entries and refuse non-palette files on import', () => {
     const library = createLibrary();
     const file = JSON.stringify({ format: PALETTE_FILE_FORMAT, palettes: [{ id: 'x' }] });

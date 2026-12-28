@@ -2,9 +2,25 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.3.
 
+## Generating a palette from an image
+
+**From image** suggests colors from a picture, such as a wallpaper. The image never leaves the browser and is not
+saved: only the chosen colors become part of the palette.
+
+- **Accent only** takes the accent from the image and generates every ramp from it, like the Accent generator.
+- **Every ramp** also looks for a color for the neutrals and for red, yellow, green, cyan, blue and magenta. Ramps
+  the image has no fitting color for are still generated from the accent, so "red" never ends up green on its own.
+
+To correct a suggestion, select the ramp and take another candidate, click the image, or type a color. A ramp takes
+the color's hue and chroma; its lightness steps are the same as in every other ramp. The adjustment and tint controls
+then work as in the Accent generator.
+
+Both generators and **Colorize image** edit the same palette, so a palette taken from a wallpaper can be applied to
+another one straight away.
+
 ## Using a palette in your dotfiles
 
-The **Export** section of the accent tool previews, copies or downloads the palette as a shell file, one per mode:
+The **Export** section of the generators previews, copies or downloads the palette as a shell file, one per mode:
 `palette-dark.sh` and `palette-light.sh`. Both define the same variables, so the same templates render either mode.
 
 Each color comes in three formats:

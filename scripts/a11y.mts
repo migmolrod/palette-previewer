@@ -67,6 +67,33 @@ const SCENARIOS: Scenario[] = [
       await page.getByText('Backed up to palettes/').waitFor();
     },
   },
+  { name: 'image, no image', path: '/tools/image', setup: selectMode },
+  {
+    name: 'image, every ramp',
+    path: '/tools/image',
+    setup: async (page, mode) => {
+      await selectMode(page, mode);
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'gradient.png',
+        mimeType: 'image/png',
+        buffer: gradientPng(64, 48),
+      });
+      await page.locator('app-image-picker').waitFor();
+      await page.getByText('Every ramp', { exact: true }).click();
+      await page.getByRole('radio', { name: 'red' }).check();
+      // Shows the crosshair and its readout.
+      await page.getByRole('application').press('ArrowRight');
+    },
+  },
+  // The previous one left ramp colors in the draft, which the accent tool points out.
+  {
+    name: 'accent, ramps from image',
+    path: '/tools/accent',
+    setup: async (page, mode) => {
+      await selectMode(page, mode);
+      await page.getByRole('button', { name: 'Generate all from accent' }).waitFor();
+    },
+  },
   { name: 'colorize, no image', path: '/tools/colorize', setup: selectMode },
   {
     name: 'colorize, with image',

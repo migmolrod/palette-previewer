@@ -5,6 +5,7 @@ import {
   PALETTE_SCHEMA_VERSION,
   parsePaletteFile,
   snapshotOf,
+  toolOf,
   toPaletteFile,
   type PaletteRecord,
   type ParsedPaletteFile,
@@ -65,7 +66,7 @@ export class PaletteLibrary {
     const record: PaletteRecord = {
       id: this.newId(),
       name: name.trim(),
-      tool: 'accent',
+      tool: toolOf(params),
       params,
       snapshot: snapshotOf(params),
       schemaVersion: PALETTE_SCHEMA_VERSION,
@@ -78,7 +79,7 @@ export class PaletteLibrary {
 
   /** Overwrites a palette's params; ignored when the id is unknown. */
   update(id: string, params: AccentParams): void {
-    this.patch(id, { params, snapshot: snapshotOf(params) });
+    this.patch(id, { tool: toolOf(params), params, snapshot: snapshotOf(params) });
   }
 
   rename(id: string, name: string): void {
@@ -152,7 +153,10 @@ export class PaletteLibrary {
     return { added, updated, unchanged, skipped: file.skipped.length };
   }
 
-  private patch(id: string, changes: Partial<Pick<PaletteRecord, 'name' | 'params' | 'snapshot'>>) {
+  private patch(
+    id: string,
+    changes: Partial<Pick<PaletteRecord, 'name' | 'tool' | 'params' | 'snapshot'>>,
+  ) {
     const updatedAt = this.now();
     this.commit(
       this.records().map((record) =>

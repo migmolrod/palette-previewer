@@ -3,8 +3,11 @@ import type { Oklch } from '../../palette/color';
 import { isFiniteNumber, isRecord } from '../../storage/json';
 import {
   CHROMATIC_RAMPS,
+  DERIVED_RAMPS,
   type AccentParams,
   type ChromaticRamp,
+  type DerivedRamp,
+  type RampSources,
   type TintSettings,
 } from './generate-from-accent';
 
@@ -48,12 +51,13 @@ export function parseAccentParams(params: unknown): AccentParams | null {
   if (!isRecord(params)) return null;
 
   const accent = parseOklch(params['accent']);
+  const sources = parseSources(params['sources']);
   const global = parseAdjustment(params['global']);
   const neutral = parseAdjustment(params['neutral']);
   const ramps = parseRamps(params['ramps']);
   const tint = parseTint(params['tint']);
-  if (!accent || !global || !neutral || !ramps || !tint) return null;
-  return { accent, global, neutral, ramps, tint };
+  if (!accent || !sources || !global || !neutral || !ramps || !tint) return null;
+  return { accent, sources, global, neutral, ramps, tint };
 }
 
 function parseOklch(value: unknown): Oklch | null {
@@ -62,6 +66,19 @@ function parseOklch(value: unknown): Oklch | null {
   if (!isFiniteNumber(l) || !isFiniteNumber(c)) return null;
   if (h === undefined) return { mode: 'oklch', l, c };
   return isFiniteNumber(h) ? { mode: 'oklch', l, c, h } : null;
+}
+
+/** Params saved before ramps could have a source color lack the field. */
+function parseSources(value: unknown): RampSources | null {
+  if (value === undefined) return {};
+  if (!isRecord(value)) return null;
+  const sources: RampSources = {};
+  for (const [name, raw] of Object.entries(value)) {
+    const color = parseOklch(raw);
+    if (!isDerivedRamp(name) || !color) return null;
+    sources[name] = color;
+  }
+  return sources;
 }
 
 function parseAdjustment(value: unknown): Adjustment | null {
@@ -91,6 +108,10 @@ function parseTint(value: unknown): TintSettings | null {
   return isFiniteNumber(amount) && isFiniteNumber(neutralAmount)
     ? { color, amount, neutralAmount }
     : null;
+}
+
+function isDerivedRamp(name: string): name is DerivedRamp {
+  return (DERIVED_RAMPS as readonly string[]).includes(name);
 }
 
 function isChromaticRamp(name: string): name is ChromaticRamp {

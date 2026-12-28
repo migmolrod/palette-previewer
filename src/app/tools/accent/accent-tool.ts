@@ -1,82 +1,75 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ButtonModule } from 'primeng/button';
 import { FieldsetModule } from 'primeng/fieldset';
-import { SelectButtonModule } from 'primeng/selectbutton';
-import { EnvExport } from '../../export/env-export/env-export';
-import { NO_ADJUSTMENT } from '../../palette/adjust';
-import { MODES, type Mode } from '../../palette/mode';
-import { STOPS } from '../../palette/ramp';
-import { SLOTS } from '../../palette/terminal-palette';
-import { PrimeNgPreview } from '../../preview/primeng-preview/primeng-preview';
-import type { PreviewPalette } from '../../preview/primeng-preview/preview-theme';
-import { TerminalPreview } from '../../preview/terminal-preview/terminal-preview';
-import { TokenPreview } from '../../preview/token-preview/token-preview';
-import { AdjustmentControls } from '../../ui/adjustment-controls/adjustment-controls';
 import { ColorInput } from '../../ui/color-input/color-input';
-import { Swatch } from '../../ui/swatch/swatch';
-import { AccentStore, registerAccentEditor } from './accent-store';
-import type { ChromaticRamp, HueName } from './generate-from-accent';
-import { RampControls } from './ramp-controls/ramp-controls';
-import { TintControls } from './tint-controls/tint-controls';
+import { AccentStore } from './accent-store';
+import { PaletteWorkspace } from './palette-workspace/palette-workspace';
 
+/** Generates a palette from one accent color. */
 @Component({
-  imports: [
-    AdjustmentControls,
-    ColorInput,
-    EnvExport,
-    FieldsetModule,
-    FormsModule,
-    PrimeNgPreview,
-    RampControls,
-    SelectButtonModule,
-    Swatch,
-    TerminalPreview,
-    TokenPreview,
-    TintControls,
-  ],
+  imports: [ButtonModule, ColorInput, FieldsetModule, PaletteWorkspace, RouterLink],
   providers: [AccentStore],
   selector: 'app-accent-tool',
-  styleUrl: './accent-tool.scss',
-  templateUrl: './accent-tool.html',
+  template: `
+    <h2>Accent</h2>
+
+    <app-palette-workspace>
+      <p-fieldset legend="Accent" toggleable>
+        <app-color-input
+          label="Accent color"
+          inputId="accent-color"
+          [color]="store.accent()"
+          (colorChange)="store.setAccent($event)"
+        />
+        @if (sourceNames(); as names) {
+          <div class="sources">
+            <p>
+              These ramps have their own color, chosen in
+              <a routerLink="/tools/image">From image</a>: {{ names }}.
+            </p>
+            <button
+              pButton
+              type="button"
+              severity="secondary"
+              variant="outlined"
+              size="small"
+              (click)="store.setSources({})"
+            >
+              <i class="pi pi-undo" pButtonIcon></i>
+              <span pButtonLabel>Generate all from accent</span>
+            </button>
+          </div>
+        }
+      </p-fieldset>
+    </app-palette-workspace>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+
+    h2 {
+      margin: 0 0 0.5rem;
+    }
+
+    .sources {
+      margin-top: 1rem;
+      font-size: 0.875rem;
+
+      p {
+        margin: 0 0 0.5rem;
+      }
+
+      a {
+        color: inherit;
+      }
+    }
+  `,
 })
 export class AccentTool {
   protected readonly store = inject(AccentStore);
 
-  protected readonly stops = STOPS;
-  protected readonly hueNames: readonly HueName[] = [
-    'red',
-    'yellow',
-    'green',
-    'cyan',
-    'blue',
-    'magenta',
-  ];
-  protected readonly slots = SLOTS;
-
-  protected readonly noAdjustment = NO_ADJUSTMENT;
-
-  protected readonly modes = MODES.map((value) => ({
-    label: value === 'dark' ? 'Dark' : 'Light',
-    value,
-  }));
-  /** Mode shown by every preview; both are generated from the same params. */
-  protected readonly mode = signal<Mode>('dark');
-  protected readonly variant = computed(() => this.store.result().variants[this.mode()]);
-
-  protected readonly previewPalette = computed<PreviewPalette>(() => {
-    const { accentRamp, neutralRamp, hueRamps } = this.store.result();
-    return {
-      primary: accentRamp,
-      surface: neutralRamp,
-      ...hueRamps,
-      tokens: this.variant().tokens,
-    };
-  });
-
-  /** Ramp edited by the per-ramp controls. */
-  protected readonly selectedRamp = signal<ChromaticRamp>('accent');
-
-  constructor() {
-    registerAccentEditor(this.store);
-  }
+  /** Ramps not generated from the accent, as a list to read; empty when all are. */
+  protected readonly sourceNames = computed(() => Object.keys(this.store.sources()).join(', '));
 }

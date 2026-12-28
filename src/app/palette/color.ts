@@ -51,6 +51,12 @@ export function toOklch(color: Oklab): Oklch {
   return oklch(color);
 }
 
+/** Shortest angle between two hues, in degrees (0–180). */
+export function hueDistance(a: number, b: number): number {
+  const d = Math.abs(a - b) % 360;
+  return Math.min(d, 360 - d);
+}
+
 /** WCAG 2 contrast ratio (1–21) between two colors, after sRGB gamut mapping. */
 export function contrast(a: Oklch, b: Oklch): number {
   return wcagContrast(toSrgbGamut(a), toSrgbGamut(b));
